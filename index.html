@@ -536,7 +536,7 @@
   /* ===== Configuración de la versión final ===== */
   var API = "https://script.google.com/macros/s/AKfycby3SoEoF5K3Wnh52K2MqiSoSlLp-2CZkmtOWRs_KSz0sJZJQL1HLe605Om0peMMleeL3Q/exec";  // URL del Apps Script (/exec): GET ?i=CODIGO devuelve {nombre,integrantes}; POST guarda la respuesta
   var YT_ID = "Jq9LG6ypJMU"; // Gauchito Club – Onliyu ft. Axel Fiks (video oficial)
-  var EVENT = new Date("2027-03-27T14:00:00-03:00").getTime();
+  var EVENT = new Date("2027-03-27T15:00:00-03:00").getTime();
   var DEMO = {};
   var $ = function(id){ return document.getElementById(id); };
 
@@ -698,7 +698,21 @@
   $("q-skip").addEventListener("click", function(){ closeQuiz(null); });
   var done=false, PREVIEW=!!document.querySelector(".switch");
   if(!PREVIEW){ try{ done = localStorage.getItem("quizOK")==="1"; }catch(e){} }
-  if(!done) openQuiz();
+  /* Grupos con "Sin juego" tildado en la planilla: abren directo, sin juego ni música */
+  var CODE0=(function(){ var q=new URLSearchParams(location.search).get("i"); return q || (location.hash ? location.hash.slice(1) : ""); })();
+  var INV=(API && CODE0) ? fetch(API+"?i="+encodeURIComponent(CODE0)).then(function(r){ return r.json(); }).catch(function(){ return null; }) : null;
+  if(INV && !PREVIEW){
+    var decided=false;
+    $("gate").hidden=true;
+    if(!done){ quiz.hidden=false; document.documentElement.style.overflow="hidden"; stage.innerHTML=""; $("q-skip").style.visibility="hidden"; }
+    var decide=function(d){
+      if(d && d.sinJuego){ decided=true; quiz.hidden=true; $("gate").hidden=true; $("fab").hidden=true; document.documentElement.style.overflow=""; return; }
+      if(decided) return; decided=true; $("q-skip").style.visibility="";
+      if(!done) openQuiz(); else $("gate").hidden=false;
+    };
+    var waitT=setTimeout(function(){ decide(null); }, 4000);
+    INV.then(function(d){ clearTimeout(waitT); decide(d); });
+  } else if(!done) openQuiz();
 
 
   /* Regalos: datos ocultos hasta tocar el botón */
@@ -745,7 +759,7 @@
       $("f-err").hidden=true; $("rsvp-form").hidden=false; $("thanks").hidden=true;
       $("rsvp-form").dataset.code=code; $("rsvp-form").dataset.many = many ? "1" : "";
     }
-    if(API && code){ fetch(API+"?i="+encodeURIComponent(code)).then(function(r){return r.json();}).then(function(d){ render(d && d.nombre ? d : null); }).catch(function(){ render(null); }); }
+    if(API && code){ (code===CODE0 && INV ? INV : fetch(API+"?i="+encodeURIComponent(code)).then(function(r){return r.json();})).then(function(d){ render(d && d.nombre ? d : null); }).catch(function(){ render(null); }); }
     else render(DEMO[code] || null);
   }
   var initial=codeFromUrl();
